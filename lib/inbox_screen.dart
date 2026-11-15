@@ -3,11 +3,11 @@ import 'dashboard.dart';
 import 'profile_screen.dart';
 
 class EmailItem {
-  final String title;
-  final String sender;
-  final String time;
-  final String preview;
-  final IconData icon;
+  String title;
+  String sender;
+  String time;
+  String preview;
+  IconData icon;
 
   EmailItem({
     required this.title,
@@ -28,7 +28,7 @@ class InboxScreen extends StatefulWidget {
 }
 
 class _InboxScreenState extends State<InboxScreen> {
-  // Daftar email dengan kategori bervariasi yang bisa disusun ulang
+  // Data list utama untuk fitur CRUD
   final List<EmailItem> _emails = [
     EmailItem(
       title: 'Weekly Tech Newsletter',
@@ -51,61 +51,142 @@ class _InboxScreenState extends State<InboxScreen> {
       preview: 'We will review the final prototype presentation tomorrow morning.',
       icon: Icons.groups,
     ),
-    EmailItem(
-      title: 'Package Delivery Update',
-      sender: 'support@delivery.com',
-      time: 'Mon, 17 Aug 2026, 08.15 AM',
-      preview: 'Your order has been shipped and is out for delivery today.',
-      icon: Icons.local_shipping,
-    ),
-    EmailItem(
-      title: 'Security Alert: New Sign-in',
-      sender: 'security@account.google.com',
-      time: 'Mon, 17 Aug 2026, 08.00 AM',
-      preview: 'We noticed a new login from an iOS device in your area.',
-      icon: Icons.security,
-    ),
   ];
+
+  // 1. CREATE: Dialog untuk menambah email baru
+  void _showAddEmailDialog() {
+    final TextEditingController titleController = TextEditingController();
+    final TextEditingController senderController = TextEditingController();
+    final TextEditingController previewController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Add New Email'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: titleController, decoration: const InputDecoration(labelText: 'Email Title')),
+              TextField(controller: senderController, decoration: const InputDecoration(labelText: 'Sender')),
+              TextField(controller: previewController, decoration: const InputDecoration(labelText: 'Preview Message')),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+              onPressed: () {
+                if (titleController.text.isNotEmpty) {
+                  setState(() {
+                    _emails.add(EmailItem(
+                      title: titleController.text,
+                      sender: senderController.text.isEmpty ? 'unknown@domain.com' : senderController.text,
+                      time: 'Just now',
+                      preview: previewController.text.isEmpty ? 'No additional text...' : previewController.text,
+                      icon: Icons.mail,
+                    ));
+                  });
+                  Navigator.pop(context);
+                }
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // 2. UPDATE: Dialog untuk mengedit email yang sudah ada
+  void _showEditEmailDialog(int index) {
+    final EmailItem email = _emails[index];
+    final TextEditingController titleController = TextEditingController(text: email.title);
+    final TextEditingController previewController = TextEditingController(text: email.preview);
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Edit Email'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: titleController, decoration: const InputDecoration(labelText: 'Email Title')),
+              TextField(controller: previewController, decoration: const InputDecoration(labelText: 'Preview Message')),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+              onPressed: () {
+                setState(() {
+                  email.title = titleController.text;
+                  email.preview = previewController.text;
+                });
+                Navigator.pop(context);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // 3. DELETE: Menghapus email dari list
+  void _deleteEmail(int index) {
+    setState(() {
+      _emails.removeAt(index);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Email deleted successfully')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Inbox', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text('Inbox (CRUD)', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
+        actions: [
+          // Tombol CREATE (+ Add)
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline, color: Colors.black, size: 28),
+            onPressed: _showAddEmailDialog,
+            tooltip: 'Add Email',
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Info ringkas petunjuk interaksi
             const Text(
-              'Drag and drop items to reorder your priority inbox categories:',
+              'Manage your priority emails (Tap edit to update, trash to delete):',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 12),
 
-            // ReorderableListView agar email bisa disusun ulang secara manual
+            // 4. READ: Menampilkan data secara dinamis pakai ListView.builder
             Expanded(
-              child: ReorderableListView.builder(
+              child: ListView.builder(
                 itemCount: _emails.length,
-                onReorderItem: (oldIndex, newIndex) {
-                  setState(() {
-                    if (oldIndex < newIndex) {
-                      newIndex -= 1;
-                    }
-                    final EmailItem item = _emails.removeAt(oldIndex);
-                    _emails.insert(newIndex, item);
-                  });
-                },
                 itemBuilder: (context, index) {
                   final email = _emails[index];
                   return Container(
-                    key: ValueKey(email.title + index.toString()),
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -114,7 +195,7 @@ class _InboxScreenState extends State<InboxScreen> {
                       border: Border.all(color: Colors.grey.shade300),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.02),
+                          color: Colors.black.withOpacity(0.02),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
                         ),
@@ -144,17 +225,19 @@ class _InboxScreenState extends State<InboxScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                email.time,
-                                style: const TextStyle(fontSize: 10, color: Colors.grey),
-                              ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        // Handle icon penanda bisa digeser
-                        const Icon(Icons.drag_handle, color: Colors.grey),
+                        // Tombol UPDATE (Edit)
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, color: Colors.blueGrey, size: 20),
+                          onPressed: () => _showEditEmailDialog(index),
+                        ),
+                        // Tombol DELETE (Hapus)
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                          onPressed: () => _deleteEmail(index),
+                        ),
                       ],
                     ),
                   );
@@ -168,7 +251,7 @@ class _InboxScreenState extends State<InboxScreen> {
       // BOTTOM NAVIGATION BAR
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: Colors.white,
-        currentIndex: 1, // Indeks 1 untuk Inbox (tengah)
+        currentIndex: 1,
         selectedItemColor: Colors.red,
         unselectedItemColor: Colors.grey,
         showSelectedLabels: false,
